@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RRHH - Gestión Total</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --danger: #e74c3c; --warning: #f1c40f; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); }
+        .hidden { display: none !important; }
+        
+        /* LOGIN */
+        #login-page { display: flex; justify-content: center; align-items: center; height: 100vh; background: linear-gradient(135deg, var(--primary), var(--secondary)); }
+        .login-card { background: white; padding: 40px; border-radius: 12px; width: 320px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .btn-main { width: 100%; padding: 12px; background: var(--secondary); border: none; color: white; border-radius: 6px; cursor: pointer; font-weight: bold; }
+
+        /* DASHBOARD */
+        #main-app { display: none; height: 100vh; grid-template-columns: 260px 1fr; }
+        .sidebar { background: var(--primary); color: white; padding: 20px; display: flex; flex-direction: column; }
+        .menu-btn { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: white; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: 6px; cursor: pointer; width: 100%; }
+        .menu-btn.active { background: var(--secondary); border-color: var(--secondary); }
+        .content { padding: 30px; overflow-y: auto; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* TABLAS Y BADGES */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 0.9em; }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75em; font-weight: bold; text-transform: uppercase; }
+        .Aprobado, .Puntual { background: #e8f5e9; color: #2e7d32; }
+        .Revision, .Tarde { background: #fff3cd; color: #856404; }
+        .Rechazado, .Falta { background: #ffebee; color: #c62828; }
+
+        /* CALENDARIOS */
+        .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .day { padding: 10px; background: #f8f9fa; border: 1px solid #eee; text-align: center; border-radius: 4px; font-size: 0.8em; cursor: pointer; }
+        .day.puntual-mark { border-top: 5px solid var(--success); }
+        .day.tarde-mark { border-top: 5px solid var(--warning); }
+        .day.falta-mark { border-top: 5px solid var(--danger); }
+        .day.selected { background: var(--secondary) !important; color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page">
+        <div class="login-card">
+            <h2>RRHH Login</h2>
+            <input type="email" id="log-email" placeholder="Correo">
+            <input type="password" id="log-pass" placeholder="Contraseña">
+            <button class="btn-main" onclick="autenticar()">Ingresar</button>
+            <p id="error-txt" style="color: var(--danger); font-size: 0.8em; margin-top:10px;"></p>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <aside class="sidebar">
+            <h2 id="side-name">Usuario</h2>
+            <p id="side-role" style="color: #bdc3c7; font-size: 0.8em; margin-bottom: 20px;"></p>
+            <div id="menu-empleado" class="hidden">
+                <button class="menu-btn active" id="btn-v" onclick="irA('vacaciones')">🏖️ Vacaciones</button>
+                <button class="menu-btn" id="btn-a" onclick="irA('asistencia')">🕒 Mi Asistencia</button>
+            </div>
+            <div id="menu-admin" class="hidden">
+                <button class="menu-btn active">📊 Panel Admin</button>
+            </div>
+            <button class="btn-main" style="background:var(--danger); margin-top:auto;" onclick="location.reload()">Cerrar Sesión</button>
+        </aside>
+
+        <main class="content">
+            <div id="view-admin" class="hidden">
+                <h1>Solicitudes Pendientes</h1>
+                <div class="card">
+                    <table>
+                        <thead><tr><th>Empleado</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="admin-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-vacaciones" class="hidden">
+                <h1>Gestión de Vacaciones</h1>
+                <div style="display:grid; grid-template-columns: 1fr 350px; gap:20px;">
+                    <div class="card">
+                        <h3>1. Selecciona tus días</h3>
+                        <div class="calendar" id="cal-vac"></div>
+                        <button class="btn-main" style="margin-top:15px" onclick="enviarVac()">Pedir Vacaciones</button>
+                    </div>
+                    <div class="card">
+                        <div style="background:var(--primary); color:white; padding:15px; border-radius:8px; text-align:center;">
+                            Días Disponibles: <b id="disp-total" style="font-size:1.5em"></b>
+                        </div>
+                        <h4>Mis Solicitudes</h4>
+                        <table><tbody id="historial-body"></tbody></table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-asistencia" class="hidden">
+                <h1>Reporte de Asistencia</h1>
+                <div class="card">
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+                        <div>
+                            <h4>Calendario Visual</h4>
+                            <div class="calendar" id="cal-asist"></div>
+                        </div>
+                        <div>
+                            <h4>Detalle Mensual</h4>
+                            <table>
+                                <thead><tr><th>Día</th><th>Hora</th><th>Estado</th></tr></thead>
+                                <tbody id="asist-tabla-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const baseUsuarios = [
+            { id: 1, nombre: "Nicole Katerin", correo: "nicole@empresa.com", pass: "admin123", rol: "Administrador", disp: 15 },
+            { id: 2, nombre: "Juan Perez", correo: "juan@empresa.com", pass: "user456", rol: "Empleado", disp: 8 },
+            { id: 3, nombre: "Maria Lopez", correo: "maria@empresa.com", pass: "user789", rol: "Empleado", disp: 11 }
+        ];
+
+        const baseSolicitudes = [
+            { id: 101, u_id: 2, dias: "12, 13", status: "Revision" },
+            { id: 102, u_id: 3, dias: "20, 21, 22", status: "Revision" }
+        ];
+
+        const asistenciaSimulada = [
+            { d: 1, h: "07:55", st: "Puntual" },
+            { d: 2, h: "08:15", st: "Tarde" },
+            { d: 3, h: "07:50", st: "Puntual" },
+            { d: 4, h: "---", st: "Falta" },
+            { d: 5, h: "08:05", st: "Tarde" }
+        ];
+
+        // Usamos una clave nueva para limpiar errores previos
+        let usuarios = JSON.parse(localStorage.getItem('rrhh_v10')) || baseUsuarios;
+        let solicitudes = JSON.parse(localStorage.getItem('sols_v10')) || baseSolicitudes;
+
+        function guardar() {
+            localStorage.setItem('rrhh_v10', JSON.stringify(usuarios));
+            localStorage.setItem('sols_v10', JSON.stringify(solicitudes));
+        }
+
+        let logUser = null;
+
+        function autenticar() {
+            const email = document.getElementById('log-email').value.trim().toLowerCase();
+            const pass = document.getElementById('log-pass').value.trim();
+            const u = usuarios.find(x => x.correo.toLowerCase() === email && x.pass === pass);
+
+            if(u) {
+                logUser = u;
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('main-app').style.display = 'grid';
+                document.getElementById('side-name').innerText = u.nombre;
+                document.getElementById('side-role').innerText = u.rol;
+
+                // Limpiar vistas antes de mostrar la correcta
+                document.getElementById('menu-empleado').classList.add('hidden');
+                document.getElementById('menu-admin').classList.add('hidden');
+                document.getElementById('view-admin').classList.add('hidden');
+                document.getElementById('view-vacaciones').classList.add('hidden');
+                document.getElementById('view-asistencia').classList.add('hidden');
+
+                if(u.rol === "Administrador") {
+                    document.getElementById('menu-admin').classList.remove('hidden');
+                    document.getElementById('view-admin').classList.remove('hidden');
+                    renderAdmin();
+                } else {
+                    document.getElementById('menu-empleado').classList.remove('hidden');
+                    irA('vacaciones');
+                }
+            } else {
+                document.getElementById('error-txt').innerText = "Correo o contraseña incorrectos.";
+            }
+        }
+
+        function irA(seccion) {
+            document.getElementById('view-vacaciones').classList.add('hidden');
+            document.getElementById('view-asistencia').classList.add('hidden');
+            document.getElementById('btn-v').classList.remove('active');
+            document.getElementById('btn-a').classList.remove('active');
+
+            if(seccion === 'vacaciones') {
+                document.getElementById('view-vacaciones').classList.remove('hidden');
+                document.getElementById('btn-v').classList.add('active');
+                renderVacaciones();
+            } else if(seccion === 'asistencia') {
+                document.getElementById('view-asistencia').classList.remove('hidden');
+                document.getElementById('btn-a').classList.add('active');
+                renderAsistencia();
+            }
+        }
+
+        function renderVacaciones() {
+            const cal = document.getElementById('cal-vac'); 
+            if(!cal) return;
+            cal.innerHTML = "";
+            for(let i=1; i<=31; i++) {
+                const d = document.createElement('div'); d.className = 'day'; d.innerText = i;
+                d.onclick = function() { this.classList.toggle('selected'); };
+                cal.appendChild(d);
+            }
+            document.getElementById('disp-total').innerText = logUser.disp;
+            const body = document.getElementById('historial-body'); body.innerHTML = "";
+            solicitudes.filter(s => s.u_id === logUser.id).forEach(s => {
+                body.innerHTML += `<tr><td>Días: ${s.dias}</td><td><span class="badge ${s.status}">${s.status}</span></td></tr>`;
+            });
+        }
+
+        function renderAsistencia() {
+            const cal = document.getElementById('cal-asist'); 
+            const body = document.getElementById('asist-tabla-body');
+            if(!cal || !body) return;
+            cal.innerHTML = ""; body.innerHTML = "";
+            for(let i=1; i<=31; i++) {
+                const d = document.createElement('div'); d.className = 'day'; d.innerText = i;
+                const reg = asistenciaSimulada.find(a => a.d === i);
+                if(reg) d.classList.add(reg.st.toLowerCase() + '-mark');
+                cal.appendChild(d);
+            }
+            asistenciaSimulada.forEach(a => {
+                body.innerHTML += `<tr><td>Día ${a.d}</td><td>${a.h}</td><td><span class="badge ${a.st}">${a.st}</span></td></tr>`;
+            });
+        }
+
+        function renderAdmin() {
+            const body = document.getElementById('admin-table-body'); body.innerHTML = "";
+            solicitudes.forEach(s => {
+                const emp = usuarios.find(u => u.id === s.u_id);
+                if(emp) {
+                    body.innerHTML += `<tr><td><b>${emp.nombre}</b></td><td>${s.dias}</td>
+                    <td><span class="badge ${s.status}">${s.status}</span></td>
+                    <td>${s.status === 'Revision' ? `<button onclick="proc(${s.id},'Aprobado')" style="background:var(--success); color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer">Aprobar</button>` : '---'}</td></tr>`;
+                }
+            });
+        }
+
+        function proc(id, est) {
+            const sol = solicitudes.find(s => s.id === id);
+            if(est === 'Aprobado') {
+                const emp = usuarios.find(u => u.id === sol.u_id);
+                emp.disp -= sol.dias.split(',').length;
+            }
+            sol.status = est;
+            guardar(); renderAdmin();
+        }
+
+        function enviarVac() {
+            const sel = Array.from(document.querySelectorAll('.day.selected')).map(d => d.innerText);
+            if(sel.length === 0) return alert("Selecciona días");
+            solicitudes.push({ id: Date.now(), u_id: logUser.id, dias: sel.join(', '), status: 'Revision' });
+            guardar(); renderVacaciones();
+            alert("Solicitud enviada");
+        }
+    </script>
+</body>
+</html>
